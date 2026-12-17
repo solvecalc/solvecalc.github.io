@@ -37,6 +37,18 @@ npm install
 npm run build
 ```
 
+The build defaults to the project-page path `/solvecalc`. Set `BASE_PATH` to
+another repository path when needed, or `/` for a user/organization site hosted
+at the domain root:
+
+```
+BASE_PATH=/example npm run build
+BASE_PATH=/ npm run build
+```
+
+This setting is applied to local page and asset URLs, including stylesheets,
+fonts, images, scripts, and client-side requests.
+
 The build fails rather than publishing a page whose title runs past 60
 characters or whose meta description falls outside 110-160, so a bad page
 cannot ship silently.

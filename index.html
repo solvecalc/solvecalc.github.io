@@ -52,16 +52,17 @@
 
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is SolveCalc?","acceptedAnswer":{"@type":"Answer","text":"A free scientific calculator that runs entirely in your browser, with a small set of focused math tools and written guides alongside it. No account, no download, no cost. This build is hosted on GitHub Pages and its source is public."}},{"@type":"Question","name":"What does calcsolver mean?","acceptedAnswer":{"@type":"Answer","text":"Calcsolver, calc solver and calcsolve are all names people use for the same thing: an online calculator that works a problem out for you. Whichever spelling you searched for, this is that tool."}},{"@type":"Question","name":"Is it really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. There is no paid tier and no sign-in. Everything on the site is open to anyone who loads the page."}},{"@type":"Question","name":"Does it work on a school Chromebook?","acceptedAnswer":{"@type":"Answer","text":"It is a plain web page, so it loads on any modern browser including managed Chromebooks that block installs. Once loaded it keeps working even if the connection drops."}},{"@type":"Question","name":"Do my calculations get sent anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. Every calculation is performed by JavaScript on your own device. Nothing you type is transmitted, logged or stored on a server."}},{"@type":"Question","name":"How is this different from solvecalc.net?","acceptedAnswer":{"@type":"Answer","text":"Same calculator, much smaller site. This build keeps the calculator, nine tools and a handful of guides, with its own writing. The full project, with far more reference material, is at solvecalc.net."}}]}</script>
 
-  <link rel="icon" type="image/png" sizes="512x512" href="/assets/img/logo-512.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/assets/img/logo-192.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/logo-48.png">
-  <link rel="shortcut icon" href="/assets/img/logo-48.png" type="image/png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/logo-180.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/solvecalc/assets/img/logo-512.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/solvecalc/assets/img/logo-192.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/solvecalc/assets/img/logo-48.png">
+  <link rel="shortcut icon" href="/solvecalc/assets/img/logo-48.png" type="image/png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/solvecalc/assets/img/logo-180.png">
   <meta name="theme-color" content="#4f46e5">
-  <link rel="preload" as="image" href="/assets/img/solvecalc-calcsolver-logo.webp" fetchpriority="high">
+  <script>window.SITE_BASE_PATH = "/solvecalc";</script>
+  <link rel="preload" as="image" href="/solvecalc/assets/img/solvecalc-calcsolver-logo.webp" fetchpriority="high">
   
   <link rel="preconnect" href="https://mathlibassets.calcmath.net" crossorigin>
-  <link rel="preload" href="/assets/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/solvecalc/assets/fonts/noto-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-KV0T3K6WSM"></script>
   <script>
@@ -70,13 +71,13 @@
     gtag('js', new Date());
     gtag('config', 'G-KV0T3K6WSM');
   </script>
-  <link rel="stylesheet" href="/assets/css/fonts.css">
-  <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css"></noscript>
-  <link rel="stylesheet" href="/assets/css/style.css?v=10">
+  <link rel="stylesheet" href="/solvecalc/assets/css/fonts.css">
+  <link rel="stylesheet" href="/solvecalc/assets/vendor/fontawesome/css/all.min.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="/solvecalc/assets/vendor/fontawesome/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="/solvecalc/assets/css/style.css?v=12">
 
   
-  <link rel="stylesheet" href="/assets/css/vault.css?v=10">
+  <link rel="stylesheet" href="/solvecalc/assets/css/vault.css?v=12">
 
   <style>
     :root {
@@ -88,35 +89,33 @@
     
     #vault-gba-tab { display: none !important; }
   </style>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3464124586997574"
-     crossorigin="anonymous"></script>
 </head>
 <body class="page-home">
 
 <header>
   <div class="header-inner">
-    <a href="/" class="logo">
-      <img src="/assets/img/solvecalc-calcsolver-logo.webp" alt="SolveCalc - free calcsolver and scientific calculator" class="logo-wordmark" width="512" height="101" fetchpriority="high">
+    <a href="/solvecalc/" class="logo">
+      <img src="/solvecalc/assets/img/solvecalc-calcsolver-logo.webp" alt="SolveCalc - free calcsolver and scientific calculator" class="logo-wordmark" width="512" height="101" fetchpriority="high">
     </a>
     <span class="site-tagline">Free CalcSolver</span>
     <nav class="header-nav">
-      <a href="/" class=&#34;active&#34;>Calculator</a>
-      <a href="/tools/">Tools</a>
-      <a href="/guides/">Guides</a>
-      <a href="/blog/">Blog</a>
-      <a href="/about/">About</a>
+      <a href="/solvecalc/" class=&#34;active&#34;>Calculator</a>
+      <a href="/solvecalc/tools/">Tools</a>
+      <a href="/solvecalc/guides/">Guides</a>
+      <a href="/solvecalc/blog/">Blog</a>
+      <a href="/solvecalc/about/">About</a>
     </nav>
     <button class="mob-menu-btn" id="mob-menu-btn" aria-label="Menu">
       <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
   </div>
   <div class="mob-nav" id="mob-nav">
-    <a href="/">Calculator</a>
-    <a href="/tools/">Tools</a>
-    <a href="/guides/">Guides</a>
-    <a href="/blog/">Blog</a>
-    <a href="/about/">About</a>
-    <a href="/contact/">Contact</a>
+    <a href="/solvecalc/">Calculator</a>
+    <a href="/solvecalc/tools/">Tools</a>
+    <a href="/solvecalc/guides/">Guides</a>
+    <a href="/solvecalc/blog/">Blog</a>
+    <a href="/solvecalc/about/">About</a>
+    <a href="/solvecalc/contact/">Contact</a>
   </div>
 </header>
 
@@ -127,7 +126,7 @@
     <p class="hero-sub">Arithmetic, trigonometry, roots, powers and logarithms, worked out in the browser tab you already have open. No install, no account, no cost. A lighter build of <a href="https://solvecalc.net" target="_blank" rel="noopener">SolveCalc</a>.</p>
     <div class="hero-btns">
       <a class="hero-btn-primary" href="#calc-col"><i class="fa-solid fa-calculator"></i> Use the Calculator</a>
-      <a class="hero-btn-ghost" href="/tools/"><i class="fa-solid fa-wrench"></i> Browse the Tools</a>
+      <a class="hero-btn-ghost" href="/solvecalc/tools/"><i class="fa-solid fa-wrench"></i> Browse the Tools</a>
     </div>
   </div>
 </section>
@@ -135,9 +134,7 @@
 <div class="page-wrap">
   <div class="home-layout">
     <div class="calc-section-wrap" style="width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px;">
-<div class="calc-rails">
-  <aside class="ad-rail ad-rail-left" aria-label="Advertisement"><div class="ad-slot" data-ad="vertical"></div><div class="ad-slot" data-ad="vertical-short"></div></aside>
-  <div class="calc-main-col">
+    <div class="calc-main-col">
       <!-- ── CENTER: Calculator ── -->
       <div class="calc-col" id="calc-col" data-calc-theme="pastel">
 
@@ -283,9 +280,6 @@
     </div>
 
   </div>
-  <aside class="ad-rail ad-rail-right" aria-label="Advertisement"><div class="ad-slot" data-ad="vertical"></div><div class="ad-slot" data-ad="vertical-short"></div></aside>
-</div>
-
     <section class="home-section">
       <h2>A Calcsolver That Answers Immediately</h2>
       <p>Press a key and the answer is already there. Nothing is sent anywhere to be computed: the arithmetic runs in JavaScript on the machine in front of you, which is why the result appears the same on hotel wifi as it does on fibre.</p>
@@ -303,42 +297,42 @@
       <p>Some questions are awkward on a plain calculator. Reducing a fraction, working out which numbers divide evenly into two others, or turning a decimal into a ratio all take several steps and an easy slip. Each of those has its own page here, with the working shown rather than just the answer.</p>
       <div class="tools-grid">
 
-        <a class="tool-card" href="/tools/fraction-calculator/" style="--tool-color:#c084fc">
+        <a class="tool-card" href="/solvecalc/tools/fraction-calculator/" style="--tool-color:#c084fc">
         <div class="tool-icon-wrap"><i class="fa-solid fa-divide"></i></div>
         <div class="tool-name">Fraction Calculator</div>
         <div class="tool-desc">Add, subtract, multiply and divide fractions with the steps shown.</div>
         <div class="tool-arrow">Open <i class="fa-solid fa-arrow-right fa-xs"></i></div>
       </a>
 
-        <a class="tool-card" href="/tools/percentage-calculator/" style="--tool-color:#14b8a6">
+        <a class="tool-card" href="/solvecalc/tools/percentage-calculator/" style="--tool-color:#14b8a6">
         <div class="tool-icon-wrap"><i class="fa-solid fa-percent"></i></div>
         <div class="tool-name">Percentage Calculator</div>
         <div class="tool-desc">Percentage of a number, increase, decrease and reverse percentages.</div>
         <div class="tool-arrow">Open <i class="fa-solid fa-arrow-right fa-xs"></i></div>
       </a>
 
-        <a class="tool-card" href="/tools/prime-checker/" style="--tool-color:#dc2626">
+        <a class="tool-card" href="/solvecalc/tools/prime-checker/" style="--tool-color:#dc2626">
         <div class="tool-icon-wrap"><i class="fa-solid fa-hashtag"></i></div>
         <div class="tool-name">Prime Number Checker</div>
         <div class="tool-desc">Test whether a number is prime and see its factors if it is not.</div>
         <div class="tool-arrow">Open <i class="fa-solid fa-arrow-right fa-xs"></i></div>
       </a>
 
-        <a class="tool-card" href="/tools/gcf-lcm-calculator/" style="--tool-color:#2563eb">
+        <a class="tool-card" href="/solvecalc/tools/gcf-lcm-calculator/" style="--tool-color:#2563eb">
         <div class="tool-icon-wrap"><i class="fa-solid fa-layer-group"></i></div>
         <div class="tool-name">GCF and LCM Calculator</div>
         <div class="tool-desc">Greatest common factor and lowest common multiple, with the factors listed.</div>
         <div class="tool-arrow">Open <i class="fa-solid fa-arrow-right fa-xs"></i></div>
       </a>
 
-        <a class="tool-card" href="/tools/roman-numeral-converter/" style="--tool-color:#64748b">
+        <a class="tool-card" href="/solvecalc/tools/roman-numeral-converter/" style="--tool-color:#64748b">
         <div class="tool-icon-wrap"><i class="fa-solid fa-landmark"></i></div>
         <div class="tool-name">Roman Numeral Converter</div>
         <div class="tool-desc">Convert numbers to Roman numerals and read numerals back as numbers.</div>
         <div class="tool-arrow">Open <i class="fa-solid fa-arrow-right fa-xs"></i></div>
       </a>
 
-        <a class="tool-card" href="/tools/times-table/" style="--tool-color:#10b981">
+        <a class="tool-card" href="/solvecalc/tools/times-table/" style="--tool-color:#10b981">
         <div class="tool-icon-wrap"><i class="fa-solid fa-table"></i></div>
         <div class="tool-name">Times Table Generator</div>
         <div class="tool-desc">Print or practise any multiplication table up to whatever range you need.</div>
@@ -346,7 +340,7 @@
       </a>
 
       </div>
-      <p class="text-center" style="margin-top:16px;"><a href="/tools/">See all 9 tools</a></p>
+      <p class="text-center" style="margin-top:16px;"><a href="/solvecalc/tools/">See all 9 tools</a></p>
     </section>
 
     <section class="home-section">
@@ -357,7 +351,7 @@
 
     <section class="home-section">
       <h2>Reading Material</h2>
-      <p>The <a href="/guides/">guides</a> cover the reasoning behind the buttons: why the order of operations is fixed, what a logarithm is actually asking, how percentages and fractions convert. The <a href="/blog/">blog</a> is shorter and more practical, mostly about working accurately under exam conditions.</p>
+      <p>The <a href="/solvecalc/guides/">guides</a> cover the reasoning behind the buttons: why the order of operations is fixed, what a logarithm is actually asking, how percentages and fractions convert. The <a href="/solvecalc/blog/">blog</a> is shorter and more practical, mostly about working accurately under exam conditions.</p>
     </section>
 
     <section class="home-section home-faq-section" id="faq">
@@ -458,7 +452,6 @@
       <button class="vault-cat-exit-btn" onclick="closeVault()"><i class="fa-solid fa-right-from-bracket"></i>Exit</button>
     </aside>
     <div class="vault-main-area">
-      <div class="ad-slot ad-slot-vault" data-ad="horizontal" aria-label="Advertisement"></div>
       <div id="vault-grid" class="vault-grid"></div>
 
       <!-- Secret Codes panel -->
@@ -540,7 +533,6 @@
       <div class="vault-side-left" id="vault-sidebar">
         <p class="vault-side-label">More</p>
         <div id="vault-side-cards"></div>
-        <div class="ad-slot ad-slot-side" data-ad="vertical" aria-label="Advertisement"></div>
       </div>
       <div class="vault-main-frame" style="position:relative">
         <div class="vault-frame-header">
@@ -565,15 +557,6 @@
             <img class="vsplash-bg-img" id="vsb-img-3" src="" alt="Game thumbnail background">
             <div class="vsplash-bg-overlay"></div>
           </div>
-          <!-- In-content ads on the splash screen, above and below the game
-               card. Neither blocks the Start button: no countdown, no dismiss,
-               no "watch to play". That distinction is what keeps these ordinary
-               display placements rather than incentivised/interstitial ones,
-               which standard AdSense units may not be used for.
-               Border only for now so the positions can be reviewed before any
-               ad code goes in. -->
-          <div class="vault-splash-ad vault-splash-ad-top" id="vault-splash-ad-top"></div>
-
           <!-- Foreground: absolutely centered over the blurred bg -->
           <div class="vault-splash-inner">
             <div class="vault-splash-left">
@@ -595,33 +578,13 @@
               </div>
             </div>
           </div>
-          <div class="vault-splash-ad vault-splash-ad-bottom" id="vault-splash-ad-bottom"></div>
         </div>
-        <!-- Ad loading overlay -->
-        <div id="vault-ad-loader" class="vault-ad-loader">
-          <div class="vault-ad-spinner"></div>
-        </div>
-        <!-- Pre-game video ad container (IMA renders the player + skip/countdown
-             UI in here). Currently unused - the pre-roll is disabled, see the
-             note by the script tags at the bottom of this file. Left in place
-             so re-enabling is a two-line change. Never visible without the
-             .active class, which only _playPrerollThen() adds. -->
-        <div id="vault-ad-container" class="vault-ad-container"></div>
         <iframe id="vault-iframe" src="" allow="autoplay; fullscreen; gamepad; cross-origin-isolated" referrerpolicy="strict-origin-when-cross-origin" style="display:none"></iframe>
-
-        <!-- Horizontal ad below the played game. Was already wired in
-             main.js (_pushPlayAd, mounted the first time a game opens) but
-             this container had been removed at some point with the trigger
-             left behind - restored while migrating off AdSense. Sits inside
-             .vault-play-view, which is itself display:none until a game is
-             open, so this is never visible on the grid or splash screens. -->
-        <div class="sc-ad sc-ad-section ad-slot" id="sc-gam-playad" data-ad="horizontal" aria-label="Advertisement"></div>
 
       </div>
       <div class="vault-side-right" id="vault-sidebar-right">
         <p class="vault-side-label">Up Next</p>
         <div id="vault-side-cards-right"></div>
-        <div class="ad-slot ad-slot-side" data-ad="vertical" aria-label="Advertisement"></div>
       </div>
     </div>
   </div>
@@ -634,33 +597,11 @@
   var playBtn = document.getElementById('vault-splash-play-btn');
   if (playBtn) {
     playBtn.addEventListener('click', function () {
-      playBtn.disabled = true;                       // guard double-clicks
+      playBtn.disabled = true;
       if (typeof _hideSplash === 'function') _hideSplash();
-
-      // Show the centered spinner ONLY while we actually wait on an ad. A
-      // frequency-capped user (already watched one in the last 24h) plays no ad
-      // and the game opens directly, so the ad-loader is skipped for them - no
-      // spinner. They still see the game's own top loading bar as it downloads.
-      var _willWaitOnAd = (typeof _prerollSuppressed === 'function') ? !_prerollSuppressed() : true;
-      var adLoaderEl = document.getElementById('vault-ad-loader');
-      if (adLoaderEl && _willWaitOnAd) adLoaderEl.classList.add('active');
-
-      // Start loading the activity in the background NOW, in parallel with the
-      // ad request, so it is ready the instant the ad ends or a no-fill
-      // resolves. It stays hidden until launch reveals it.
       if (typeof _preloadGameFrame === 'function') _preloadGameFrame();
-
-      var launch = function () {
-        if (typeof _hideSplashAndLaunch === 'function') _hideSplashAndLaunch();
-      };
-
-      // Play the VDO.AI VAST pre-roll, then launch. _playPrerollThen always
-      // calls launch() - on ad success, skip, no-fill, error, or timeout - so
-      // the activity can never be blocked by an ad problem.
-      if (typeof _playPrerollThen === 'function') {
-        _playPrerollThen(launch);
-      } else {
-        launch();
+      if (typeof _hideSplashAndLaunch === 'function') {
+        _hideSplashAndLaunch();
       }
     });
   }
@@ -672,29 +613,29 @@
 <footer>
   <div class="footer-main">
     <div class="footer-col footer-col-brand">
-      <a href="/" class="footer-brand logo" aria-label="SolveCalc">
-        <img src="/assets/img/solvecalc-calcsolver-logo.webp" alt="SolveCalc calcsolver" class="logo-wordmark" width="512" height="101" loading="lazy">
+      <a href="/solvecalc/" class="footer-brand logo" aria-label="SolveCalc">
+        <img src="/solvecalc/assets/img/solvecalc-calcsolver-logo.webp" alt="SolveCalc calcsolver" class="logo-wordmark" width="512" height="101" loading="lazy">
       </a>
       <p class="footer-tagline">A free calcsolver that runs entirely in your browser: a full scientific calculator, focused math tools, and short guides. Nothing to install, no account to make.</p>
     </div>
     <div class="footer-col">
       <p class="footer-col-title">Explore</p>
       <nav class="footer-col-links">
-        <a href="/">Calculator</a>
-        <a href="/tools/">Math Tools</a>
-        <a href="/guides/">Guides</a>
-        <a href="/blog/">Blog</a>
-        <a href="/about/">About</a>
+        <a href="/solvecalc/">Calculator</a>
+        <a href="/solvecalc/tools/">Math Tools</a>
+        <a href="/solvecalc/guides/">Guides</a>
+        <a href="/solvecalc/blog/">Blog</a>
+        <a href="/solvecalc/about/">About</a>
       </nav>
     </div>
     <div class="footer-col">
       <p class="footer-col-title">Legal</p>
       <nav class="footer-col-links">
-        <a href="/privacy-policy/">Privacy Policy</a>
-        <a href="/terms/">Terms of Service</a>
-        <a href="/disclaimer/">Disclaimer</a>
-        <a href="/sitemap.xml">Sitemap</a>
-        <a href="/contact/">Contact</a>
+        <a href="/solvecalc/privacy-policy/">Privacy Policy</a>
+        <a href="/solvecalc/terms/">Terms of Service</a>
+        <a href="/solvecalc/disclaimer/">Disclaimer</a>
+        <a href="/solvecalc/sitemap.xml">Sitemap</a>
+        <a href="/solvecalc/contact/">Contact</a>
       </nav>
     </div>
     <div class="footer-col">
@@ -736,8 +677,7 @@
 </script>
 
 
-<script src="/assets/js/main.js?v=11"></script>
+<script src="/solvecalc/assets/js/main.js?v=12"></script>
 
-<script src="/assets/js/adsterra.js?v=10" defer></script>
 </body>
 </html>

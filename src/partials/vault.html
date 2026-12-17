@@ -55,7 +55,6 @@
       <button class="vault-cat-exit-btn" onclick="closeVault()"><i class="fa-solid fa-right-from-bracket"></i>Exit</button>
     </aside>
     <div class="vault-main-area">
-      <div class="ad-slot ad-slot-vault" data-ad="horizontal" aria-label="Advertisement"></div>
       <div id="vault-grid" class="vault-grid"></div>
 
       <!-- Secret Codes panel -->
@@ -137,7 +136,6 @@
       <div class="vault-side-left" id="vault-sidebar">
         <p class="vault-side-label">More</p>
         <div id="vault-side-cards"></div>
-        <div class="ad-slot ad-slot-side" data-ad="vertical" aria-label="Advertisement"></div>
       </div>
       <div class="vault-main-frame" style="position:relative">
         <div class="vault-frame-header">
@@ -162,15 +160,6 @@
             <img class="vsplash-bg-img" id="vsb-img-3" src="" alt="Game thumbnail background">
             <div class="vsplash-bg-overlay"></div>
           </div>
-          <!-- In-content ads on the splash screen, above and below the game
-               card. Neither blocks the Start button: no countdown, no dismiss,
-               no "watch to play". That distinction is what keeps these ordinary
-               display placements rather than incentivised/interstitial ones,
-               which standard AdSense units may not be used for.
-               Border only for now so the positions can be reviewed before any
-               ad code goes in. -->
-          <div class="vault-splash-ad vault-splash-ad-top" id="vault-splash-ad-top"></div>
-
           <!-- Foreground: absolutely centered over the blurred bg -->
           <div class="vault-splash-inner">
             <div class="vault-splash-left">
@@ -192,33 +181,13 @@
               </div>
             </div>
           </div>
-          <div class="vault-splash-ad vault-splash-ad-bottom" id="vault-splash-ad-bottom"></div>
         </div>
-        <!-- Ad loading overlay -->
-        <div id="vault-ad-loader" class="vault-ad-loader">
-          <div class="vault-ad-spinner"></div>
-        </div>
-        <!-- Pre-game video ad container (IMA renders the player + skip/countdown
-             UI in here). Currently unused - the pre-roll is disabled, see the
-             note by the script tags at the bottom of this file. Left in place
-             so re-enabling is a two-line change. Never visible without the
-             .active class, which only _playPrerollThen() adds. -->
-        <div id="vault-ad-container" class="vault-ad-container"></div>
         <iframe id="vault-iframe" src="" allow="autoplay; fullscreen; gamepad; cross-origin-isolated" referrerpolicy="strict-origin-when-cross-origin" style="display:none"></iframe>
-
-        <!-- Horizontal ad below the played game. Was already wired in
-             main.js (_pushPlayAd, mounted the first time a game opens) but
-             this container had been removed at some point with the trigger
-             left behind - restored while migrating off AdSense. Sits inside
-             .vault-play-view, which is itself display:none until a game is
-             open, so this is never visible on the grid or splash screens. -->
-        <div class="sc-ad sc-ad-section ad-slot" id="sc-gam-playad" data-ad="horizontal" aria-label="Advertisement"></div>
 
       </div>
       <div class="vault-side-right" id="vault-sidebar-right">
         <p class="vault-side-label">Up Next</p>
         <div id="vault-side-cards-right"></div>
-        <div class="ad-slot ad-slot-side" data-ad="vertical" aria-label="Advertisement"></div>
       </div>
     </div>
   </div>

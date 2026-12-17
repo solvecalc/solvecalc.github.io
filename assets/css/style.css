@@ -161,8 +161,8 @@ body.page-home .page-wrap { padding-top: 28px; }
   justify-content: center;
   background:
     linear-gradient(to bottom, rgba(10,10,30,0.55) 0%, rgba(10,10,30,0.78) 100%),
-    image-set(url('/assets/img/school3.webp') type('image/webp'),
-              url('/assets/img/school3.jpg')  type('image/jpeg')) center/cover no-repeat;
+    image-set(url('../img/school3.webp') type('image/webp'),
+              url('../img/school3.jpg')  type('image/jpeg')) center/cover no-repeat;
 }
 .hero-inner {
   position: relative;
@@ -386,18 +386,6 @@ a.hero-card:hover .hc-name { color: var(--accent); }
   padding-bottom: 34px;
 }
 
-/* Ad slots: reserve height to avoid layout shift, keep creatives centered.
-   AdSense nests the iframe inside extra <ins> wrappers that use
-   display:inline-table, so text-align:center is what actually centres them -
-   margin:auto alone does not reach those wrappers. */
-/* ── Ad slots ────────────────────────────────────────────────────────────
-   No !important anywhere. The wrappers used to carry inline width/margin
-   styles that a stylesheet cannot beat, so nearly every rule needed it; those
-   inline styles are gone and these classes own the layout. The one place a
-   third party's inline style must be overridden (hiding an unfilled <ins>) is
-   handled in main.js by writing an inline style there, rather than escalating
-   here. See the note on height at the end. */
-
 /* Every tool page defines its own .ta-table rule inline (width, border-
    collapse, margin, font-size) - 21 separate copies, none of which set
    display or overflow-x. Found on fraction-calculator: a wide table (long
@@ -411,203 +399,6 @@ a.hero-card:hover .hc-name { color: var(--accent); }
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
-
-.sc-ad {
-  min-height: 90px;          /* holds space before AdSense answers */
-  text-align: center;
-  max-width: 100%;
-  overflow: hidden;
-  /* flex + justify-content, not just text-align, because the mounted ad div
-     is a block element - text-align never centers a block child, only
-     inline content. This also stays correct if GPT resizes that div after
-     the creative loads (a real, observed case with a wide container): flex
-     recentres on any size change, where a one-time margin:0 auto on the div
-     would only be as good as whatever width was set at mount time. */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Mid-article slots keep their own breathing room. */
-.sc-ad-mid { margin: 24px 0; }
-
-/* Above-the-calculator slot. Width is capped on desktop rather than left to
-   stretch across the flex row: data-ad-format + full-width-responsive
-   measures the parent's resolved width whenever AdSense's script happens to
-   run, and a wide flex container can still be mid-layout at that moment, so
-   the slot silently failed to render. A narrow, capped container settles
-   immediately, which removed that race. Still one responsive <ins>. */
-.sc-ad-hero {
-  width: 100%;
-  margin: 0;
-}
-
-/* Lives as the first child of .about-topics-block - the white full-bleed About
-   band. That block is already 100vw, so the banner only needs to cancel its
-   1.8rem/2rem padding to sit flush in the white area's top-left corner. Sitting
-   on white (not the tinted page background) is what makes it read as part of
-   the About section rather than as floating in the hero zone above. */
-.sc-ad-mid-full {
-  width: auto;
-  max-width: none;           /* base .sc-ad caps at 100%, which blocks the breakout */
-  margin: -1.8rem -2rem 1.6rem;
-  min-height: 90px;
-  line-height: 0;
-  background: #fff;
-}
-
-@media (min-width: 601px) {
-  /* 970px rather than 728px: the cap is what bounds the creative AdSense can
-     serve, so 728 limited this slot to a 728x90 leaderboard. At 970 it can
-     also fill 970x90 and the 970x250 billboard. Still a fixed cap, so the
-     container settles immediately and the mid-layout race described above
-     stays fixed. */
-  .sc-ad-hero { max-width: 970px; margin-left: auto; margin-right: auto; }
-  .sc-ad-hero { min-height: 120px; }
-}
-
-/* Phones: full-bleed, breaking out of the page container's side padding so
-   the creative gets the whole screen width. calc(50% - 50vw) cancels whatever
-   padding the container has without this rule needing to know the value. */
-@media (max-width: 600px) {
-  .sc-ad {
-    min-height: 50px;        /* mobile creatives are usually 320x50 */
-    width: 100vw;
-    max-width: 100vw;
-    margin-left: calc(50% - 50vw);
-    margin-right: calc(50% - 50vw);
-  }
-
-  /* No spacer pseudo-element here. Both states want the same 16px below the
-     slot, and the flex gap on .calc-section-wrap already provides exactly
-     that - whether the wrapper holds a creative or has collapsed to nothing.
-     Adding a spacer on top only made the filled case too airy. */
-
-  /* Small top breathing room above the calculator UI (theme row + widget).
-     Lives on .calc-col itself rather than as a gap/margin above it, so it is
-     constant no matter what the ad slot above is doing (filled, empty, or
-     removed). The hero section keeps zero gap into this area (see the
-     page-wrap padding-top reset above) - this padding is the only space. */
-  .calc-col { padding-top: 12px; }
-}
-
-/* ── State, set by main.js on the homepage and ads-content.js everywhere
-   else ─────────────────────────────────────────────────────────────────
-   .sc-ad-filled / .sc-ad-empty reflect whether an ad ACTUALLY RENDERED,
-   read from GPT's own slotRenderEnded event (event.isEmpty) rather than
-   measuring anything - Google's own verdict, not a guess from pixels.
-
-   Polarity is deliberate: the gap is the DEFAULT and only a confirmed,
-   rendered ad removes it. An ad blocker, a JS failure, a slow response or
-   no fill therefore all keep the spacing. */
-
-.sc-ad.sc-ad-empty { min-height: 0; }
-/* An unfilled slot's own div is removed by JS, not hidden here - it is our
-   own markup with no forced Google stylesheet rule to fight (unlike the old
-   AdSense ins.adsbygoogle, which needed an inline-style workaround because
-   Google's own !important rule could not otherwise be beaten). */
-/* A dead mid-article slot collapses completely; its own margins would
-   otherwise leave a blank band mid-paragraph. Deliberately NOT applied to
-   .sc-ad-in-content or .sc-ad-video: those sit between arbitrary article
-   elements (a <p>, an <h2>, a table...) whose own margins differ, so
-   collapsing to 0 just exposed whichever neighbour happened to have the
-   bigger margin - measured 16px above vs 34px below on a real page. Keeping
-   their own fixed margin in every state (see the rules below) makes the gap
-   the same whether the ad renders or not. */
-.sc-ad-mid.sc-ad-empty { margin-top: 0; margin-bottom: 0; }
-
-.sc-ad.sc-ad-filled { min-height: 0; }
-
-/* Unlike .sc-ad-in-content/.sc-ad-video (see above - those keep a fixed
-   margin on purpose, sitting between arbitrary article elements whose own
-   margins differ), .sc-ad-footer is the last thing on the page. Nothing
-   below it needs its margin to stay constant, so an empty footer slot
-   should collapse to true zero space. */
-.sc-ad-footer.sc-ad-empty { margin: 0; }
-
-/* ── sc-ad-in-content, sc-ad-video, sc-ad-footer, sc-ad-section ──
-   Deliberately raw: no padding, no background, no border-radius. These are
-   layout containers only - width and centring so the creative GAM serves
-   sits where it should, nothing decorative wrapped around it. The ad
-   provider's own creative renders exactly as it renders; this does not
-   impose a look on top of it. Same 2rem top/bottom margin on all four, so
-   the gap around an ad looks identical whether it is between two
-   paragraphs, between two homepage sections, or below the footer - the
-   "brand consistent and even" spacing
-   requirement is one shared number, not four different ones. */
-.sc-ad-in-content,
-.sc-ad-video,
-.sc-ad-footer,
-.sc-ad-section {
-  width: 100%;
-  max-width: 100%;
-  margin: 2rem auto;
-}
-
-/* Play-screen ad sits inside .vault-main-frame, which is as wide as the game
-   iframe itself (often 1000px+) - .sc-ad-section's generic max-width:100%
-   left it stretching edge-to-edge there instead of reading as a normal
-   banner. Capped and centered like the homepage's own banner slots. */
-#sc-gam-playad {
-  max-width: 728px;
-  margin: 1.5rem auto;
-}
-
-/* .notes-wrap right after this slot already carries its own 52px top
-   margin - .sc-ad-section's own bottom margin was stacking on top of that
-   (no sibling margin collapsing once .sc-ad became a flex container),
-   doubling the gap below the calculator. .notes-wrap's margin is enough on
-   its own. */
-#sc-gam-belowcalc { margin-bottom: 0; }
-
-/* Phones: this REPLACES the generic @media (max-width:600px) .sc-ad rule
-   further up, which forces width:100vw + a viewport-relative negative
-   margin (calc(50% - 50vw)) to break out of a parent's padding. That trick
-   only cancels correctly when the element sits directly inside the
-   container whose padding it is cancelling (true for the original
-   top/hero/mid placements). These four sit several containers deeper
-   (home-article > content-col > home-layout > page-wrap, for example), and
-   the same viewport-relative math there landed at width:390px within a
-   358px-wide parent - a real 16px overflow past the screen edge, confirmed
-   by measuring it directly. width:100% instead of width:100vw fills
-   whatever the actual parent's content box is, at any nesting depth, with
-   no negative-margin arithmetic to get wrong. Higher specificity
-   (.sc-ad.sc-ad-in-content etc., two classes) beats the bare .sc-ad rule
-   regardless of source order, so this needs no !important. */
-@media (max-width: 600px) {
-  .sc-ad.sc-ad-in-content,
-  .sc-ad.sc-ad-video,
-  .sc-ad.sc-ad-footer,
-  .sc-ad.sc-ad-section {
-    width: 100%;
-    max-width: 100%;
-    margin-left: 0;
-    margin-right: 0;
-  }
-}
-
-/* Desktop keeps a small gap above the slot when it is empty; on mobile the
-   ::after spacer already covers it. */
-@media (min-width: 601px) {
-  .sc-ad-hero.sc-ad-empty { margin-top: 18px; }
-}
-
-/* NOTE on height: do not try to cap these slots from CSS. AdSense's script
-   writes "height: auto !important; min-height: 0 !important;
-   max-height: none !important" as an INLINE style on the <ins> AND on its
-   ancestors, including our wrapper. Inline !important beats any stylesheet
-   rule, so such attempts match the element and silently lose - verified by
-   reading computed max-height as "none" while the selector reported a match.
-   The placeholder AdSense reserves before returning a verdict therefore
-   cannot be shortened from here; what it does leave alone is margin and
-   pseudo-elements, which is what the spacing above relies on. main.js also
-   resolves the empty state in ~1-2s rather than 8s to keep that placeholder
-   short-lived. */
-
-/* AdSense's ins.adsbygoogle rules removed here (dead): the site no longer
-   creates any <ins class="adsbygoogle"> markup anywhere - every slot is now
-   a plain div mounted through GAM/Ad.Plus, which needs none of AdSense's
-   inline-style overrides. */
 
 /* ===== DEVICE FRAME — calculator body style ===== */
 .device-frame {
@@ -1658,7 +1449,7 @@ footer {
      re-composite this full-viewport background on every repaint in the
      stacking context, which is a classic source of jank - and it showed up
      as stuttering video whenever an ad overlay (offerwall rewarded ad, or a
-     pre-roll) played on top of the vault. The element is position:fixed
+     game UI) is position:fixed
      already, so scrolling never moved this background anyway; "fixed" bought
      nothing and cost a repaint.
    - The image is self-hosted and downsized (1280px, q45, 56KB vs a 172KB
@@ -1670,8 +1461,8 @@ footer {
   display: none; position: fixed; inset: 0;
   background:
     linear-gradient(rgba(8,5,2,0.82), rgba(8,5,2,0.82)),
-    image-set(url('/assets/img/vault-bg.webp') type('image/webp'),
-              url('/assets/img/vault-bg.jpg')  type('image/jpeg')) center/cover no-repeat;
+    image-set(url('../img/vault-bg.webp') type('image/webp'),
+              url('../img/vault-bg.jpg')  type('image/jpeg')) center/cover no-repeat;
   z-index: 9000;
   flex-direction: column;
   animation: vault-in 0.18s ease;
@@ -1758,9 +1549,9 @@ footer {
 .vault-search-clear:hover { color: #f1ece6; background: rgba(255,255,255,0.08); }
 
 /* Backup Discord bar - own-brand community link, styled distinctly from
-   any ad slot (brand-blurple accent, plain text, no ad-like framing) and
+   the vault UI (brand-blurple accent, plain text, no extra framing) and
    with rel=noopener on the outbound link, so it can never be mistaken for
-   or interfere with AdSense/Ad Manager inventory. */
+   or interfere with the vault layout. */
 .vault-discord-bar {
   display: flex; align-items: center; gap: 10px;
   padding: 7px 16px; flex-shrink: 0;
@@ -3348,31 +3139,6 @@ body:has(.vault-overlay.open) header { display: none; }
   header { backdrop-filter: none; background: rgba(255,255,255,0.98); }
 }
 
-/* ── Homepage AdsTerra ad placements ── */
-.home-native-ad {
-  width: 100%; overflow: hidden;
-  margin: 0 0 20px;
-  min-height: 60px;
-}
-.home-native-ad-below {
-  width: 100%; overflow: hidden;
-  margin: 20px 0 0;
-  min-height: 60px;
-}
-.home-banner-300x250 {
-  display: flex; align-items: center; justify-content: center;
-  margin: 20px auto 0;
-  min-height: 250px; width: 300px;
-}
-.home-banner-160x300 {
-  display: flex; align-items: center; justify-content: center;
-  margin: 24px auto;
-  min-height: 300px; width: 160px;
-}
-@media (max-width: 600px) {
-  .home-banner-300x250 { width: 100%; }
-  .home-banner-160x300 { width: 100%; }
-}
 .vault-overlay.vault-light kbd {
   background: #f1f5f9 !important;
   border-color: #cbd5e1 !important;
@@ -3387,7 +3153,7 @@ body:has(.vault-overlay.open) header { display: none; }
 
 .prod-container {
   position: relative !important;
-  z-index: 8 !important; /* Overlay on top of vertical ads (z-index: 5) but under sidebar/kbd (z-index: 10) */
+  z-index: 8 !important;
 }
 
 /* Prevent closed vault visual flash on page reload */
@@ -3853,21 +3619,3 @@ body .home-article p a, body .article-body p a, body .article-body li a, body .h
   /* Card padding shrinks at this width, so the thumbnail's bleed must match. */
   .tool-card .card-thumb { margin: -1.1rem -.9rem .25rem; }
 }
-
-/* Adsterra display slots */
-.ad-slot { text-align: center; max-width: 100%; margin: 22px auto; overflow: hidden; }
-.ad-native-wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-.ad-native-wrap > div:empty { display: none; }
-.ad-native-wrap > div { padding: 10px 0 4px; }
-
-/* Adsterra rails beside the calculator (wide screens only) and extra vault slots */
-.calc-rails { display: flex; justify-content: center; align-items: flex-start; gap: 24px; width: 100%; }
-.calc-main-col { display: flex; flex-direction: column; align-items: center; gap: 16px; flex: 1 1 auto; min-width: 0; max-width: 560px; }
-.ad-rail { display: none; width: 160px; flex: 0 0 160px; position: sticky; top: 84px; }
-.ad-rail .ad-slot { margin: 0 0 16px; }
-@media (min-width: 1160px) { .ad-rail { display: block; } }
-.ad-slot-vault { margin: 10px auto 14px; }
-.ad-slot-row { grid-column: 1 / -1; width: 100%; margin: 14px auto; }
-.vault-cat-row + .ad-slot-row, .ad-slot-row + .vault-cat-row { margin-top: 14px; }
-.ad-slot-side { margin: 14px auto 0; width: 160px; max-width: 100%; }
-#sc-gam-playad.ad-slot { max-width: 100%; margin: 12px auto; }

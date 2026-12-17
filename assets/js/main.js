@@ -9,6 +9,7 @@ let vaultMode     = false;
 let vaultCode     = '';
 let calcAngleMode = 'DEG';
 let calcLastExpr  = '';
+const SITE_BASE_PATH = window.SITE_BASE_PATH || '';
 
 const display   = document.getElementById('calc-display');
 const exprLine  = document.getElementById('calc-expr');
@@ -559,7 +560,7 @@ function loadVaultData(cb) {
   _vaultQueue.push(cb);
   if (_vaultLoading) return;
   _vaultLoading = true;
-  fetch('/games.json')
+  fetch(SITE_BASE_PATH + '/games.json')
     .then(function(r) { return r.json(); })
     .then(function(data) {
       window.VAULT_DATA = [{ code: '0000', name: 'All', iframe: '', thumb: '' }].concat(data);
@@ -575,412 +576,12 @@ function loadVaultData(cb) {
 
 let _savedScrollTop = 0;
 var _pendingGame = null;
-// Background game preload (loads the iframe in parallel with the pre-roll ad).
+// Background game preload (loads the iframe after Start is clicked).
 var _gamePreloadStarted = false;
 var _gamePreloadLoaded  = false;
 var _gamePreloadUrl;                 // undefined = pending, null = failed, string = ok
 var _gameRevealed       = false;
 var _gamePreloadStart   = 0;         // timestamp preload began, for honest progress
-
-// ── Pre-game video ad (Google IMA SDK) ───────────────────────────────
-// Plays a VAST pre-roll in the game area, then starts the game. The SDK
-// draws the whole player itself - skip button, countdown, "Ad 1 of N" pod
-// counter, advertiser attribution - so there is no ad UI to build here.
-//
-// DESIGN RULE: the game must ALWAYS start. Every failure path (no SDK, ad
-// blocker, no fill, VAST error, playback error, timeout) calls the callback
-// anyway. An ad problem must never leave a visitor stuck on the splash.
-
-// VDO.AI VAST tag - served from targeting.vdo.ai (VDO's own ad server, NOT
-// Google Ad Manager). Site approved and video demand enabled by VDO on
-// 2026-08-18. Macros are filled in JS per request (IMA does not know VDO's
-// macro set):
-//   cb  (CACHEBUSTING) - unique per request, else the ad server caches/dedupes
-//                        and the 2nd and later games in a session get no ad.
-//   gdpr=0, gdpr_consent= - GDPR does not apply (US/Indonesia audience, no CMP).
-//   vpmute=0 - play with sound; allowed because a pre-roll only ever starts
-//              from the visitor's Start click (a user gesture).
-var VAULT_AD_TAG_BASE = 'https://targeting.vdo.ai/core/v-solvecalc-net/vast.xml';
-
-function _buildVaultAdTag() {
-  var cb = String(Date.now()) + Math.floor(Math.random() * 1e9);
-  return VAULT_AD_TAG_BASE + '?cb=' + cb + '&gdpr=0&gdpr_consent=&vpmute=0';
-}
-
-// Load watchdog: if no ad has STARTED playing by now, give up and launch the
-// game. Kept short so a no-fill (common, and expected during demand ramp-up)
-// never stalls the visitor. Once an ad actually starts it is cleared (see the
-// STARTED handler) so a real, paying ad is never cut off mid-play.
-var AD_LOAD_TIMEOUT_MS = 4500;
-
-// Frequency cap: show at most ONE video ad per user per this window. After a
-// visitor is shown one ad, every game for the next 24h launches instantly with
-// no ad request at all - so repeat users never wait on ad loading. Tracked per
-// browser in localStorage (no login needed). Set the timestamp only when an ad
-// actually STARTS (a real impression), so a no-fill doesn't burn the window.
-var PREROLL_MIN_GAP_MS = 24 * 60 * 60 * 1000;   // 24 hours
-var PREROLL_LAST_KEY   = 'sc_preroll_last';
-
-var _adsLoader = null, _adsManager = null, _adDisplayContainer = null, _adResizeObserver = null;
-var _adDone = null, _adTimer = null;
-// Playback-phase guards - armed at STARTED, cleared by _teardownAd.
-var _adStartedAt = 0, _adHardCap = null, _adStallPoll = null, _adEscapeTimer = null;
-
-// Absolute ceiling on a single ad break, whatever the creative claims. A VAST
-// pre-roll that runs longer than this is malfunctioning, not selling.
-var AD_MAX_BREAK_MS = 60 * 1000;
-// A playing ad whose remaining time does not move for this long has stalled.
-var AD_STALL_MS = 6000;
-// When our own escape hatch appears for a creative whose duration we cannot
-// read. That is the genuinely dangerous case: no declared length means the
-// hard cap has nothing to size itself against, so without this the visitor
-// could wait the full AD_MAX_BREAK_MS.
-//
-// It is NOT a second skip button. IMA draws its own "Skip Ad" on skippable
-// creatives at around 5s, and a non-skippable ad is one the advertiser paid
-// for in full - putting a bypass beside either would clutter the player and
-// cut ad completion. So when the duration IS known this appears only just
-// before the hard cap: by then the ad has outrun its own declared length and
-// is misbehaving, and the button simply hands the visitor the exit a moment
-// before we take it for them.
-var AD_ESCAPE_AFTER_MS = 8000;
-
-// Arms the guards that make "the game must ALWAYS start" true DURING playback,
-// not just during loading.
-//
-//  - hard cap    : ad's own duration + slack, bounded by AD_MAX_BREAK_MS. Ends
-//                  a creative that never reports finishing.
-//  - stall poll  : IMA's getRemainingTime() should tick down while an ad plays.
-//                  If it stops moving, the creative is wedged - buffer stall,
-//                  decode failure, or an overlay sitting on a dead video.
-//  - escape hatch: a visible "Continue to game" button. Some creatives ship
-//                  with no skip and no close button at all, so this is the only
-//                  thing that guarantees the visitor is never stuck waiting.
-function _armAdPlaybackGuards(ev) {
-  var declared = 0, skippable = false;
-  try {
-    var ad = ev && typeof ev.getAd === 'function' ? ev.getAd() : null;
-    if (ad && typeof ad.getDuration === 'function') declared = (ad.getDuration() || 0) * 1000;
-    // IMA renders its own "Skip Ad" control only for skippable creatives. When
-    // one is present the visitor already has a way out and ours would just be
-    // a second, competing button.
-    if (ad && typeof ad.isSkippable === 'function') skippable = !!ad.isSkippable();
-  } catch (e) {}
-  // +8s of slack covers buffering pauses inside a healthy ad.
-  var cap = declared > 0 ? Math.min(declared + 8000, AD_MAX_BREAK_MS) : AD_MAX_BREAK_MS;
-  _adHardCap = setTimeout(function () { if (_adDone) _finishAd(); }, cap);
-
-  var lastRemaining = -1, unchangedFor = 0;
-  _adStallPoll = setInterval(function () {
-    if (!_adsManager || !_adDone) return;
-    var r = -1;
-    try { r = _adsManager.getRemainingTime(); } catch (e) { return; }
-    // Negative means "unknown" in IMA - not a stall, just no reading yet.
-    if (r < 0) return;
-    if (lastRemaining >= 0 && Math.abs(r - lastRemaining) < 0.25) {
-      unchangedFor += 1000;
-      if (unchangedFor >= AD_STALL_MS) _finishAd();
-    } else {
-      unchangedFor = 0;
-    }
-    lastRemaining = r;
-  }, 1000);
-
-  // Skippable creative: IMA's own skip appears at ~5s, so ours is needed only
-  // as a late backstop for an ad that overruns its declared length.
-  //
-  // NOT skippable (which is what this site's demand actually serves): IMA draws
-  // no control at all, so ours is the ONLY exit on screen. Showing it after
-  // AD_ESCAPE_AFTER_MS is the difference between a visitor who can leave and one
-  // watching a wall with no handle. That trades some ad completion for not
-  // trapping people; raise AD_ESCAPE_AFTER_MS to favour completion instead.
-  var escapeAt = (skippable && declared > 0)
-    ? Math.max(AD_ESCAPE_AFTER_MS, Math.min(declared + 5000, cap - 2000))
-    : AD_ESCAPE_AFTER_MS;
-  _adEscapeTimer = setTimeout(_showAdEscapeHatch, escapeAt);
-}
-
-// Visitor-facing way out, layered above IMA's own player. Deliberately worded
-// as "continue" rather than "skip": it does not skip the ad for billing, it
-// just stops the visitor being held hostage by a broken creative.
-function _showAdEscapeHatch() {
-  var container = document.getElementById('vault-ad-container');
-  if (!container || !_adDone) return;
-  if (document.getElementById('vault-ad-escape')) return;
-  var b = document.createElement('button');
-  b.id = 'vault-ad-escape';
-  b.className = 'vault-ad-escape';
-  b.type = 'button';
-  b.textContent = 'Continue to activity \u25B8';
-  b.addEventListener('click', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (_adDone) _finishAd();
-  });
-  container.appendChild(b);
-}
-
-// Runs the callback exactly once, no matter which path got us here, and
-// always tears the ad down first so a stale AdsManager can't linger.
-function _finishAd() {
-  if (_adTimer) { clearTimeout(_adTimer); _adTimer = null; }
-  var cb = _adDone;
-  _adDone = null;                        // null it BEFORE calling, so a late
-  _teardownAd();                         // event firing during cb is a no-op
-  if (typeof cb === 'function') cb();
-}
-
-function _teardownAd() {
-  if (_adHardCap)     { clearTimeout(_adHardCap);     _adHardCap = null; }
-  if (_adEscapeTimer) { clearTimeout(_adEscapeTimer); _adEscapeTimer = null; }
-  if (_adStallPoll)   { clearInterval(_adStallPoll);  _adStallPoll = null; }
-  _adStartedAt = 0;
-  try { if (_adResizeObserver) { _adResizeObserver.disconnect(); _adResizeObserver = null; } } catch (e) {}
-  try { if (_adsManager) { _adsManager.destroy(); _adsManager = null; } } catch (e) {}
-  try { if (_adsLoader)  { _adsLoader.destroy();  _adsLoader  = null; } } catch (e) {}
-  _adDisplayContainer = null;
-  document.body.classList.remove('sc-vault-preroll');   // restore the AdSense anchor
-  var c = document.getElementById('vault-ad-container');
-  if (c) { c.classList.remove('active'); c.innerHTML = ''; }
-  // Side-card navigation calls this via _abortAd() BEFORE the new game's
-  // splash/ad flow has started - if the visitor clicked to a new game while
-  // the previous one's ad was still loading, the centered spinner (shown by
-  // the splash Play button's click handler in index.ejs, tied to the OLD
-  // game) never gets its own dismissal, since launch()/_hideSplashAndLaunch()
-  // - the only other place that clears it - never runs for an aborted ad.
-  // Left alone, that stale spinner sits on top of the new game's splash
-  // screen forever, blocking its Play button and making the vault look
-  // permanently stuck. Clear it here too so every teardown path - finished,
-  // skipped, errored, or abandoned mid-load for a new game - leaves a clean
-  // splash behind it.
-  var loader = document.getElementById('vault-ad-loader');
-  if (loader) loader.classList.remove('active');
-}
-
-// Cancel an in-flight ad without launching the game - used when the visitor
-// leaves (closes the vault / goes back) mid-ad.
-function _abortAd() {
-  if (_adTimer) { clearTimeout(_adTimer); _adTimer = null; }
-  _adDone = null;
-  _teardownAd();
-}
-
-// True when NO pre-roll ad will play for this open - because the IMA SDK is
-// unavailable, or the once-per-24h frequency cap is still active. Used to decide
-// whether the game is safe to preload with sound now (no ad to bleed under) or
-// must wait until after the ad finishes.
-function _prerollSuppressed() {
-  if (!(window.google && window.google.ima)) return true;
-  try {
-    var last = parseInt(localStorage.getItem(PREROLL_LAST_KEY) || '0', 10);
-    return !!(last && (Date.now() - last) < PREROLL_MIN_GAP_MS);
-  } catch (e) { return false; }
-}
-
-function _playPrerollThen(callback) {
-  var container = document.getElementById('vault-ad-container');
-  var ima = window.google && window.google.ima;
-
-  // No SDK (blocked, offline, still loading) or no container - skip straight
-  // to the game rather than making the visitor wait on something broken.
-  if (!ima || !container) { callback(); return; }
-  // Project I.G.I. is ad-free inside the vault.
-  if (_pendingGame && _pendingGame.code === '5232') { callback(); return; }
-
-  // Frequency cap (already shown an ad within the window) - skip the ad
-  // entirely, no request, no wait, and launch the game instantly.
-  if (_prerollSuppressed()) { callback(); return; }
-
-  _adDone = callback;
-
-  // If no ad has started within the load window, launch the game. Covers
-  // no-fill, silent network stalls, and SDK init hangs. This is cleared the
-  // instant a real ad starts (STARTED handler below), so it can only ever
-  // shorten the wait before a game - never interrupt a playing ad.
-  _adTimer = setTimeout(function () {
-    if (_adDone) _finishAd();
-  }, AD_LOAD_TIMEOUT_MS);
-
-  try {
-    _adDisplayContainer = new ima.AdDisplayContainer(container);
-    // Must happen inside the Start click's user-gesture context or mobile
-    // browsers will refuse to play the ad's audio/video.
-    _adDisplayContainer.initialize();
-
-    _adsLoader = new ima.AdsLoader(_adDisplayContainer);
-
-    _adsLoader.addEventListener(
-      ima.AdsManagerLoadedEvent.Type.ADS_MANAGER_LOADED,
-      function (e) {
-        if (!_adDone) return;                       // aborted while loading
-        try {
-          // AdsRenderingSettings is IMA's own supervision of the creative.
-          // loadVideoTimeout makes the SDK give up on a media file that will
-          // not load instead of sitting on it - previously an unreachable
-          // creative just hung until one of our timers happened to fire.
-          var rs = new ima.AdsRenderingSettings();
-          rs.loadVideoTimeout = 8000;
-          rs.restoreCustomPlaybackStateOnAdBreakComplete = true;
-          _adsManager = e.getAdsManager({
-            // IMA wants a content element to track; the game iframe is not a
-            // <video>, so a minimal stub satisfying the API is enough.
-            currentTime: 0, duration: 0
-          }, rs);
-
-          // The initial AD_LOAD_TIMEOUT_MS watchdog covers the ad REQUEST
-          // (network round trip + VAST parse) - it was started the moment
-          // Start was clicked. Buffering and the actual first frame still
-          // have to happen after this point, and on a slow connection that
-          // ate most of the original window, leaving too little of it for
-          // playback to really begin. That gap is what could make the ad
-          // container get revealed (old code did this here, before STARTED)
-          // and then torn down moments later when the shared timer ran out -
-          // visually "the ad played, then immediately stopped/glitched".
-          // Give buffering its own separate budget instead of sharing what's
-          // left of the request's.
-          if (_adTimer) { clearTimeout(_adTimer); _adTimer = null; }
-          _adTimer = setTimeout(function () {
-            if (_adDone) _finishAd();
-          }, AD_LOAD_TIMEOUT_MS);
-
-          var E = ima.AdEvent.Type;
-          // Normal completion, and the "resume content" signal IMA sends
-          // after the last ad in a pod - either means: start the game.
-          _adsManager.addEventListener(E.ALL_ADS_COMPLETED, _finishAd);
-          _adsManager.addEventListener(E.CONTENT_RESUME_REQUESTED, _finishAd);
-          _adsManager.addEventListener(E.SKIPPED, _finishAd);
-          // USER_CLOSE is what an overlay's own close button fires, and what
-          // some creatives send instead of COMPLETE. Without it the ad ended
-          // as far as the visitor was concerned while the vault waited forever
-          // for a signal that never came. COMPLETE is belt-and-braces for
-          // creatives that never emit ALL_ADS_COMPLETED.
-          _adsManager.addEventListener(E.USER_CLOSE, _finishAd);
-          _adsManager.addEventListener(E.COMPLETE, _finishAd);
-          // A real ad has begun playing - cancel the buffering watchdog so the
-          // full creative plays out and the impression is counted. From here
-          // only the completion/skip/error events above end the ad. This is
-          // what guarantees a paying ad is never stopped early.
-          _adsManager.addEventListener(E.STARTED, function (ev) {
-            if (_adTimer) { clearTimeout(_adTimer); _adTimer = null; }
-            // Once an ad starts, the load watchdog above is correctly cleared
-            // so a paying creative is never cut off. It used to be cleared with
-            // NOTHING put in its place, which meant that from this moment on
-            // the vault had no way out at all: a creative that never fired a
-            // terminal event (broken VAST tracking, a stalled buffer, an
-            // overlay closed by its own X) left the visitor on a black screen
-            // forever. These two are that missing safety net. Both are sized
-            // off the ad's OWN declared duration, so neither can end a healthy
-            // ad early - they only fire when the creative has misbehaved.
-            _adStartedAt = Date.now();
-            _armAdPlaybackGuards(ev);
-            // Record the impression time so the frequency cap holds - this user
-            // now gets instant, ad-free play for the next PREROLL_MIN_GAP_MS.
-            try { localStorage.setItem(PREROLL_LAST_KEY, String(Date.now())); } catch (e) {}
-            // Immediate fit, in case the ResizeObserver's first callback (set
-            // up below) hasn't fired yet.
-            try {
-              _adsManager.resize(container.clientWidth || 640, container.clientHeight || 360, ima.ViewMode.NORMAL);
-            } catch (e) {}
-            // Reveal the ad surface only now that it is actually playing -
-            // never at LOADED time, when playback might still be seconds away
-            // from really starting (or might time out and get torn down
-            // before a single frame renders). sc-vault-preroll hides the
-            // AdSense anchor/vignette (forced to max z-index) while the video
-            // plays, so it cannot overlap the ad or cover IMA's skip button.
-            document.body.classList.add('sc-vault-preroll');
-            container.classList.add('active');
-          });
-          _adsManager.addEventListener(
-            ima.AdErrorEvent.Type.AD_ERROR,
-            function () { _finishAd(); }
-          );
-
-          // container.clientWidth/clientHeight right after AdsManager init is
-          // not reliable across browsers - the box can still report a stale/
-          // small size for this first read, which is what rendered the player
-          // small and top-left with black filling the rest of the box on both
-          // desktop and mobile. A double rAF guarantees at least one full
-          // layout+paint pass has completed before the first size read.
-          // (Ad-surface reveal - sc-vault-preroll / container.active - now
-          // happens in the STARTED handler above, not here at LOADED time.)
-          requestAnimationFrame(function () {
-            requestAnimationFrame(function () {
-              if (!_adsManager) return;               // torn down while waiting
-              var w = container.clientWidth || 640, h = container.clientHeight || 360;
-              try {
-                _adsManager.init(w, h, ima.ViewMode.NORMAL);
-                _adsManager.start();
-              } catch (err) {
-                _finishAd();                           // playback refused
-                return;
-              }
-              // Keep the player fitted to the container's REAL size for the
-              // rest of the ad's life - covers window resize, orientation
-              // change, and any further layout settling the single reads
-              // above could still miss. This is the durable fix; the STARTED
-              // handler's manual resize() just gives an earlier fit if this
-              // fires late.
-              try {
-                if (_adResizeObserver) _adResizeObserver.disconnect();
-                _adResizeObserver = new ResizeObserver(function () {
-                  if (!_adsManager) return;
-                  var cw = container.clientWidth, ch = container.clientHeight;
-                  if (cw && ch) {
-                    try { _adsManager.resize(cw, ch, ima.ViewMode.NORMAL); } catch (e) {}
-                  }
-                });
-                _adResizeObserver.observe(container);
-              } catch (e) {}
-            });
-          });
-          return;
-        } catch (err) {
-          _finishAd();                               // playback refused
-        }
-      },
-      false
-    );
-
-    // No fill, malformed VAST, network failure - all land here.
-    _adsLoader.addEventListener(
-      ima.AdErrorEvent.Type.AD_ERROR,
-      function () { _finishAd(); },
-      false
-    );
-
-    var req = new ima.AdsRequest();
-    // cb macro must be unique per request or the ad server dedupes and
-    // returns nothing on the second and later games in a session.
-    req.adTagUrl = _buildVaultAdTag();
-    req.linearAdSlotWidth      = container.clientWidth  || 640;
-    req.linearAdSlotHeight     = container.clientHeight || 360;
-    // Non-linear (overlay banner) creatives are DELIBERATELY not requested.
-    // This is a pre-roll gate in front of a game, not a video the visitor is
-    // watching, so an overlay has nowhere sensible to sit - and closing one
-    // with its own X fires USER_CLOSE without any content-resume signal, which
-    // is what left the vault on a black screen. Linear only: it either plays
-    // and ends, or it errors, and both paths resume the game.
-    req.nonLinearAdSlotWidth   = 0;
-    req.nonLinearAdSlotHeight  = 0;
-    _adsLoader.requestAds(req);
-  } catch (err) {
-    _finishAd();                                     // any SDK-level throw
-  }
-}
-
-// Keep the ad sized to the frame if the window changes mid-roll.
-window.addEventListener('resize', function () {
-  if (!_adsManager) return;
-  var c = document.getElementById('vault-ad-container');
-  if (!c) return;
-  try {
-    _adsManager.resize(
-      c.clientWidth || 640,
-      c.clientHeight || 360,
-      (window.google && window.google.ima) ? window.google.ima.ViewMode.NORMAL : 0
-    );
-  } catch (e) {}
-});
 
 function _showSplash(game) {
   var splash  = document.getElementById('vault-splash');
@@ -1012,177 +613,7 @@ function _showSplash(game) {
   if (fsBtn) fsBtn.style.display = 'none';
   if (reloadBtn) reloadBtn.style.display = 'none';   // shown only once the game finishes loading
 
-  _mountSplashAds();
 }
-
-// ── Splash screen display ads ────────────────────────────────────────────
-// The vault is a single-page overlay: the splash opens again for every game
-// without a page load. A static <ins> plus the usual one-time push() would
-// therefore fill once and then sit blank for the rest of the session, so a
-// fresh <ins> is built per open.
-//
-// SC_SPLASH_AD_MIN_MS throttles that. Requesting a new ad every time someone
-// bounces in and out of games in quick succession looks like refresh abuse,
-// which is an AdSense policy problem; below the interval the existing ad is
-// simply left on screen.
-//
-// ── Shared GAM/Ad.Plus display mount ────────────────────────────────────
-// One function used for every fixed-position display slot on the site: the
-// two splash banners AND the three homepage banners (top / above-calculator
-// / mid). They were four separate near-identical blocks before (three
-// AdSense ins pushes plus this splash-specific one) - unified because the
-// constraints are identical everywhere: pick a size from the CONTAINER's
-// measured width (not the viewport - a responsive unit ignores a bounded
-// box, which is what produced a 390px-tall slot on phones before), never
-// request into a zero-width or hidden container, and never re-request the
-// same slot inside a 30s window.
-//
-// Ad.Plus's display codes are one path per exact size ("Ad.Plus-728x90" etc),
-// so the path is built from whichever size the rules below pick - there is no
-// single "responsive" unit to fall back to the way AdSense's data-ad-format
-// auto/full-width-responsive worked.
-var SC_GAM_NETWORK = '/21849154601,23350311221';
-var SC_GAM_MIN_MS = 30000;
-var _scGamLast = {};
-var _scGamSlots = {};
-
-// Rule lists are [minWidth, w, h], sorted by minWidth descending. The first
-// rule whose minWidth the container clears wins.
-var SC_GAM_RULES_BANNER = [[970, 970, 90], [728, 728, 90], [468, 468, 60], [0, 320, 50]];
-// Same banner sizes above 468px, but the mobile fallback is 300x250 rather
-// than a 320x50 strip - Ad.Plus's best-performing size, requested on phones
-// for the three homepage banner positions (top, hero, mid). The container
-// itself keeps its existing full-width CSS on mobile; only the requested
-// creative size changes, and it centers in that space via .sc-ad's own
-// flex centering.
-var SC_GAM_RULES_BANNER_HOME = [[970, 970, 90], [728, 728, 90], [468, 468, 60], [0, 300, 250]];
-var SC_GAM_RULES_SPLASH = [[728, 728, 90], [468, 468, 60], [0, 320, 100]];
-// Fixed 300x250 regardless of container width - same reasoning as the
-// in-content slots in ads-content.js: it is Ad.Plus's stated best-performing
-// display size, and there is no reason to trade it for a banner shape on a
-// box that is not structurally a banner position.
-var SC_GAM_RULES_RECT = [[0, 300, 250]];
-
-function _scPickSize(width, rules) {
-  for (var i = 0; i < rules.length; i++) {
-    if (width >= rules[i][0]) return [rules[i][1], rules[i][2]];
-  }
-  return rules[rules.length - 1].slice(1);
-}
-
-function scMountGamSlot(containerId, rules) {
-  var box = document.getElementById(containerId);
-  if (!box) return;
-  // Never request into a container that still has no width - the request is
-  // wasted and the slot stays blank for the rest of the session. Also skip a
-  // container hidden by display:none (offsetWidth is 0 there too, so this is
-  // the same check, but the ad-policy reason is distinct: requesting into
-  // something the visitor cannot see burns a non-viewable impression and
-  // risks a policy flag, same restriction AdSense had.
-  if (!box.offsetWidth) return;
-
-  var now = Date.now();
-  var existing = _scGamSlots[containerId];
-  if (existing && (now - (_scGamLast[containerId] || 0)) < SC_GAM_MIN_MS) return;
-
-  var size = _scPickSize(box.offsetWidth, rules);
-
-  window.googletag = window.googletag || { cmd: [] };
-  googletag.cmd.push(function () {
-    try {
-      if (existing) {
-        if (existing.size[0] === size[0] && existing.size[1] === size[1]) {
-          // Same size as last time: refresh in place rather than tearing the
-          // slot down, which is how GAM expects a repeat impression.
-          _scGamLast[containerId] = now;
-          googletag.pubads().refresh([existing.slot]);
-          return;
-        }
-        // Container is now a different size bucket (e.g. window resized
-        // across a breakpoint) - the old slot's fixed size no longer fits,
-        // so it has to be destroyed and redefined rather than refreshed.
-        googletag.destroySlots([existing.slot]);
-        delete _scGamSlots[containerId];
-      }
-
-      _scGamLast[containerId] = now;
-      box.innerHTML = '';
-      var divId = containerId + '-gam-' + size[0] + 'x' + size[1];
-      var div = document.createElement('div');
-      div.id = divId;
-      div.style.width = size[0] + 'px';
-      div.style.height = size[1] + 'px';
-      div.style.margin = '0 auto';
-      box.appendChild(div);
-
-      var path = SC_GAM_NETWORK + '/Ad.Plus-' + size[0] + 'x' + size[1];
-      var slot = googletag.defineSlot(path, [size], divId);
-      if (!slot) return;
-      slot.addService(googletag.pubads());
-      // Single-request mode is set once, page-wide, in header.ejs via
-      // googletag.setConfig - not needed per slot.
-      googletag.enableServices();
-      googletag.display(divId);
-      _scGamSlots[containerId] = { slot: slot, size: size };
-      // Tags the slot with its wrapping .sc-ad box id. The GPT
-      // slotRenderEnded event only carries the slot object, not the DOM
-      // container, so this is how the fill-state resolver further down finds
-      // its way back to the right box.
-      slot.__scContainerId = containerId;
-    } catch (e) {
-      // An ad failure must never affect the page around it.
-    }
-  });
-}
-
-function scMountGamBanners() {
-  // mid/hero are structural full-bleed banner positions (the full-width strip
-  // at the top of the About band, and above the calculator) - a rectangle
-  // would look like a mistake dropped into them on desktop/tablet. hero
-  // specifically matches the horizontal shape AdSense's Auto Ads used to place
-  // there; the 300x250 rectangle already lives right below the calculator
-  // (sc-gam-belowcalc), so this stays a banner rather than duplicating that
-  // size - except on phones, where SC_GAM_RULES_BANNER_HOME requests 300x250
-  // instead of a 320x50 strip. NOT sc-gam-footer here: ads-content.js already
-  // mounts that sitewide, including the homepage, since it lives in the shared
-  // footer partial - mounting it again here would fight that for the same DOM
-  // element.
-  ['sc-gam-mid', 'sc-gam-hero'].forEach(function (id) {
-    scMountGamSlot(id, SC_GAM_RULES_BANNER_HOME);
-  });
-
-  // Everything else here is a break BETWEEN two prose sections - the same
-  // position the in-content 300x250 slots occupy on tool/article pages via
-  // ads-content.js, which does not run on the homepage (main.js is
-  // homepage-only). Given the same shape, they get the same size.
-  [
-    'sc-gam-belowcalc',
-    'sc-gam-finance', 'sc-gam-whatis', 'sc-gam-notepad', 'sc-gam-themes',
-    'sc-gam-worked', 'sc-gam-toolsrow', 'sc-gam-compare',
-    'sc-gam-section3'
-  ].forEach(function (id) {
-    scMountGamSlot(id, SC_GAM_RULES_RECT);
-  });
-}
-
-function _mountSplashAds() {
-  // Two frames after .active is added, not the same synchronous tick. The
-  // splash goes display:none -> flex at that moment, so its children still
-  // measure 0 wide until layout settles; mounting immediately measured a
-  // zero-width container and silently skipped the slot (which is why one of
-  // the two would come back empty). rAF twice guarantees a completed layout
-  // pass before mounting.
-  var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
-  raf(function () { raf(_mountSplashAdsNow); });
-}
-
-function _mountSplashAdsNow() {
-  scMountGamSlot('vault-splash-ad-top', SC_GAM_RULES_SPLASH);
-  scMountGamSlot('vault-splash-ad-bottom', SC_GAM_RULES_SPLASH);
-}
-
-document.addEventListener('DOMContentLoaded', scMountGamBanners);
-if (document.readyState !== 'loading') scMountGamBanners();
 
 function _hideSplash() {
   var splash = document.getElementById('vault-splash');
@@ -1219,17 +650,12 @@ function _armIframeEscapeWatch(iframe, url) {
 function _disarmIframeWatch() { _iframeWatch = null; }
 
 // Start loading the game iframe in the BACKGROUND (still hidden) the moment
-// Play is clicked - in parallel with the pre-roll ad request - so it is already
+// Play is clicked - prelogame starts immediately so the game is ready sooner.
 // downloaded by the time the ad ends or a no-fill resolves. The iframe stays
 // display:none until _hideSplashAndLaunch reveals it, so nothing shows behind
 // the ad. Idempotent: only the first call kicks off a load.
 function _preloadGameFrame() {
   if (_gamePreloadStarted || !_pendingGame || !vaultIframe) return;
-  // Only preload early when NO ad will play (cap active / no SDK). The game
-  // autoplays sound, so if an ad might play we must NOT run the game behind it
-  // (that bled game audio under the ad). In that case we skip preload and let
-  // _hideSplashAndLaunch load the game after the ad ends - no overlap, no bleed.
-  if (!_prerollSuppressed()) return;
   _gamePreloadStarted = true;
   _gamePreloadStart = (window.performance && performance.now) ? performance.now() : 0;
   var game = _pendingGame;
@@ -1280,8 +706,6 @@ function _focusGame() {
 
 function _hideSplashAndLaunch() {
   _hideSplash();
-  var adLoader = document.getElementById('vault-ad-loader');
-  if (adLoader) adLoader.classList.remove('active');
   if (!_pendingGame) return;
   var game = _pendingGame;
   _pendingGame = null;
@@ -1337,7 +761,7 @@ function openVaultPlay(game, fromGrid) {
   if (game && game.code === _IGI && !window.crossOriginIsolated) {
     if (typeof _trackPlay === 'function') _trackPlay(game.code);
     if (!('serviceWorker' in navigator)) { alert('This game needs a newer browser.'); return; }
-    navigator.serviceWorker.register('/igi-sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+    navigator.serviceWorker.register(SITE_BASE_PATH + '/igi-sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       return new Promise(function (res, rej) {
         var ch = new MessageChannel(); ch.port1.onmessage = function () { res(); };
         (reg.active || navigator.serviceWorker.controller).postMessage({ igi: 'arm' }, [ch.port2]);
@@ -1349,16 +773,8 @@ function openVaultPlay(game, fromGrid) {
     }).catch(function () { alert('Could not start Project I.G.I. in this browser.'); });
     return;
   }
-  // Switching straight from one game to another (side-card click) while the
-  // previous game still has an ad or preload in flight left that state
-  // dangling - the new game had to contend with an orphaned _adTimer /
-  // _adsLoader / _adDisplayContainer from the one just left, which is what
-  // showed up as an extra beat of delay before the new game visibly started
-  // loading. Tear it down first, exactly like closeVault() already does.
-  if (typeof _abortAd === 'function') _abortAd();
   _trackPlay(game && game.code);
-  // resolve the real URL NOW, in parallel with the preroll ad, so it is ready
-  // by the time the ad finishes - no added wait for the player.
+  // Resolve the real URL now so it is ready when the player starts.
   _launchUrlPromise = _resolveLaunchUrl(game);
   const mainArea = document.querySelector('.vault-main-area');
   if (mainArea) _savedScrollTop = mainArea.scrollTop;
@@ -1374,7 +790,6 @@ function openVaultPlay(game, fromGrid) {
   var _mf = document.querySelector('.vault-main-frame');
   var _hdr = _mf && _mf.querySelector('.vault-frame-header');
   if (_mf && _hdr && _hdr.offsetHeight) _mf.style.setProperty('--vault-header-h', _hdr.offsetHeight + 'px');
-  _pushPlayAd();
   const sideL = document.getElementById('vault-sidebar');
   const sideR = document.getElementById('vault-sidebar-right');
   if (sidebarToggleBtn) sidebarToggleBtn.style.display = 'none';
@@ -1391,14 +806,13 @@ function openVaultPlay(game, fromGrid) {
     if (sideR) sideR.style.display = 'none';
   }
 
-  // Replace iframe element (no src yet — loaded after ad completes)
+  // Replace iframe element (no src yet — loaded after Start is clicked)
   const oldFrame = document.getElementById('vault-iframe');
   const newFrame = document.createElement('iframe');
   newFrame.id = 'vault-iframe';
   // Autoplay granted so games have sound without a click. The audio-under-ad
   // bleed is prevented a different way: the game is only ever LOADED when no ad
-  // is playing (preloaded early only when the pre-roll is suppressed, otherwise
-  // loaded after the ad finishes) - see _preloadGameFrame / _prerollSuppressed.
+  // starts loading immediately when Start is clicked.
   newFrame.allow = 'autoplay; fullscreen; gamepad; pointer-lock';
   if (game && game.code === _IGI) {
     newFrame.allow += '; cross-origin-isolated; accelerometer; gyroscope';
@@ -1437,7 +851,6 @@ function _restorePlaySidebars() {
 
 function closeVault() {
   if (window.__igiSession) { window.location.replace('/'); return; }
-  if (typeof _abortAd === 'function') _abortAd();
   if (window.EJS_emulator) {
     try { window.EJS_emulator.pause(); } catch(e) {}
   }
@@ -1557,20 +970,6 @@ let _gridOffset = 0;           // how many have been rendered
 let _gridSentinel = null;      // IntersectionObserver target
 let _gridObserver = null;      // the observer
 let _imgObserver  = null;      // lazy-image observer (uses scroll container as root)
-
-// Horizontal ad below the play iframe - mounted lazily each time a game
-// actually opens, since .vault-overlay is display:none at page load and an
-// eager mount while hidden would fetch a 0x0 slot (same bug fixed for the
-// homepage calculator ads). Was already wired to push an AdSense unit here,
-// but the matching <ins> markup had been removed at some point with the
-// trigger left behind - this both restores a real container (sc-gam-playad,
-// see index.ejs) and migrates the call off AdSense. No one-shot guard here -
-// scMountGamSlot already throttles repeat impressions itself (SC_GAM_MIN_MS),
-// so a fixed one-time flag just meant every game after the first one opened
-// in a session got no ad at all.
-function _pushPlayAd() {
-  scMountGamSlot('sc-gam-playad', SC_GAM_RULES_BANNER);
-}
 
 function sideCardHTML(g) {
   return `<div class="vault-side-card" data-code="${escHtml(g.code)}">
@@ -1816,8 +1215,7 @@ document.querySelectorAll('.vault-cat-link').forEach(link => {
 // Vault controls
 document.getElementById('vault-frame-back-btn').addEventListener('click', () => backBtn.click());
 backBtn.addEventListener('click', () => {
-  // Back out mid-roll: stop the ad, don't launch the game behind it.
-  if (typeof _abortAd === 'function') _abortAd();
+  // Leave the game view and return to the grid.
   _hideSplash();
   _pendingGame = null;
   overlay.classList.remove('vault-in-play');
@@ -1908,14 +1306,13 @@ if (fsBtn) fsBtn.addEventListener('click', () => {
 // Reload button - restarts the CURRENT activity from scratch, inside the vault:
 // aborts any in-flight ad, tears down the running iframe, and reopens the same
 // game from its splash screen. Reopening goes through the normal Start flow
-// (frequency cap / pre-roll) again.
+// Start flow.
 function _reloadCurrentGame() {
   // _pendingGame is set while on the splash (correct there); _currentIframeGame
   // is the launched game. Prefer pending so reloading from the splash reloads
   // the game being opened, not a previously-played one.
   var game = _pendingGame || _currentIframeGame;
   if (!game) return;
-  if (typeof _abortAd === 'function') _abortAd();
   var fromGrid = backBtn ? backBtn.style.display !== 'none' : true;
   openVaultPlay(game, fromGrid);
 }
@@ -2430,14 +1827,14 @@ function filterItems(q) {
     if (titleEl) titleEl.textContent = titleName;
     window.EJS_player = '#game';
     window.EJS_core = 'gba';
-    window.EJS_pathtodata = '/assets/emulatorjs/data/';
+    window.EJS_pathtodata = SITE_BASE_PATH + '/assets/emulatorjs/data/';
     window.EJS_gameUrl = url;
     window.EJS_gameName = titleName;
     window.EJS_startOnLoaded = true;
     // Remove old loader scripts to prevent accumulation
     document.querySelectorAll('script[src*="loader.js"]').forEach(function(s) { s.remove(); });
     var s = document.createElement('script');
-    s.src = '/assets/emulatorjs/data/loader.js';
+    s.src = SITE_BASE_PATH + '/assets/emulatorjs/data/loader.js';
     document.body.appendChild(s);
     booted = true;
     _gbaEverBooted = true;
@@ -2708,63 +2105,6 @@ function filterItems(q) {
     if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); $n('nb-undo').click(); }
     else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); $n('nb-redo').click(); }
   });
-})();
-
-// ── Ad slot state resolver ───────────────────────────────────────────────
-// Decides, per slot, whether an ad ACTUALLY RENDERED and tags the wrapper
-// .sc-ad-filled or .sc-ad-empty. All the spacing keys off that class - see
-// the matching block in style.css.
-//
-// Driven by GPT's own slotRenderEnded event rather than polling the DOM for a
-// rendered height. event.isEmpty is the verdict Google itself reports, so
-// there is no risk of reading a placeholder mid-collapse as "filled" - the
-// exact AdSense-era bug (no ad on screen AND no gap) the old height-polling
-// version of this function existed to avoid, now handled by trusting the ad
-// server's own event instead of guessing from measured pixels.
-//
-// scMountGamSlot() tags slot.__scContainerId right after defineSlot(), which
-// is how the event handler below finds its way back to the wrapping .sc-ad
-// box - GPT's event only carries the slot object, not the container element.
-(function () {
-  function paint(box, filled) {
-    box.classList.toggle('sc-ad-filled', filled);
-    box.classList.toggle('sc-ad-empty', !filled);
-    if (!filled) {
-      // Our own div, not Google's markup, so there is no forced !important
-      // display rule to fight (that was specifically an AdSense ins.adsbygoogle
-      // behaviour). Safe to just remove it once the slot has resolved empty.
-      var mounted = box.firstElementChild;
-      if (mounted) mounted.remove();
-    }
-  }
-
-  window.googletag = window.googletag || { cmd: [] };
-  googletag.cmd.push(function () {
-    googletag.pubads().addEventListener('slotRenderEnded', function (event) {
-      var containerId = event.slot.__scContainerId;
-      if (!containerId) return;   // the sitewide anchor/interstitial slots, not a .sc-ad box
-      var box = document.getElementById(containerId);
-      if (!box) return;
-      paint(box, !event.isEmpty && !!event.size);
-    });
-  });
-
-  // A box with no ad decision yet defaults to empty spacing rather than
-  // reserving room for a creative that may never arrive.
-  function scan() {
-    Array.prototype.forEach.call(document.querySelectorAll('.sc-ad'), function (box) {
-      if (!box.classList.contains('sc-ad-filled') && !box.classList.contains('sc-ad-empty')) {
-        box.classList.add('sc-ad-empty');
-      }
-    });
-  }
-  scan();
-
-  // The mid-article slots are injected after this file runs (footer.ejs), so
-  // watch for them instead of relying on script order.
-  try {
-    new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
-  } catch (e) {}
 })();
 
 // Whole header bar toggles, not just the chevron - a bigger click/tap target

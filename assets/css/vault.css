@@ -46,41 +46,6 @@
   box-sizing: border-box;
 }
 
-/* Splash ad slots - one above the game card, one below the Start CTA.
-   min-height (not height) reserves the space: it stops the splash reflowing
-   when an ad fills, while still letting a responsive unit render taller than
-   expected instead of being clipped. Clipping matters - an obscured or
-   cropped ad is an AdSense policy breach, so nothing here may use
-   overflow:hidden or a max-height. */
-.vault-splash-ad {
-  position: relative; z-index: 1;
-  width: 100%; max-width: 728px;
-  min-height: 90px;
-  flex: 0 0 auto;
-  display: flex; align-items: center; justify-content: center;
-  box-sizing: border-box;
-}
-/* Visible: non-blocking display slots above and below the game card. The
-   visitor can press Start at any time, which is what keeps these ordinary
-   in-content placements rather than an interstitial. */
-.vault-splash-ad ins { width: 100%; }
-/* No vertical margin on the slots themselves. The gap above and below the
-   card is owned solely by .vault-splash-inner's padding, so both ads sit the
-   same distance from the content - adding a margin here as well made the top
-   gap (margin + padding) visibly larger than the bottom one (padding only). */
-.vault-splash-ad-top,
-.vault-splash-ad-bottom { margin: 0 auto; }
-
-@media (max-width: 900px) {
-  .vault-splash-ad { max-width: 468px; min-height: 60px; }
-}
-@media (max-width: 520px) {
-  /* Two banners plus the card and CTA do not fit a phone viewport at 100px
-     each, so the mobile pair is shorter. The splash scrolls if a responsive
-     unit still comes back taller than the reserved height. */
-  .vault-splash-ad { max-width: 320px; min-height: 100px; }
-}
-
 /* Foreground */
 .vault-splash-left { flex: 1; max-width: 420px; }
 .vault-splash-right { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -168,61 +133,3 @@
   .vault-splash-play-btn { padding: 16px 36px; font-size: 1rem; }
   .vault-splash-desc { font-size: 0.88rem; margin-bottom: 18px; }
 }
-
-/* Ad loading spinner overlay */
-.vault-ad-loader {
-  display: none;
-  position: absolute;
-  /* Start below the frame header (Back/title/Exit row) so the spinner sits in
-     the real play area, vertically centred - not the whole frame. The header
-     height is published as --vault-header-h from JS; 53px is the fallback. */
-  top: var(--vault-header-h, 53px); left: 0; right: 0; bottom: 0;
-  background: #ebebeb;
-  align-items: center;
-  justify-content: center;
-  z-index: 5;
-}
-.vault-ad-loader.active { display: flex; }
-
-/* Pre-game video ad container. Confined to the real play area - below the
-   frame header (Back/title/Exit row) down to the bottom - so it fills exactly
-   the box the game iframe occupies, not the header. z-index sits above the
-   loader/splash so the ad covers them while playing. IMA draws its own player,
-   skip button and countdown inside this element - we only size and place it. */
-.vault-ad-container {
-  display: none;
-  position: absolute;
-  top: var(--vault-header-h, 53px); left: 0; right: 0; bottom: 0;
-  background: #000;
-  z-index: 6;
-}
-.vault-ad-container.active { display: block; }
-/* Escape hatch shown a few seconds into a video ad. Some VAST creatives ship
-   with no skip and no close control at all, so this is the only guaranteed way
-   out for the visitor. Sits above IMA's own player (which renders inside this
-   container) so a creative can never cover it. */
-.vault-ad-escape {
-  /* Bottom-LEFT deliberately. IMA renders its own "Skip Ad" control in the
-     bottom-RIGHT of the ad player, and on a skippable creative that overruns
-     its declared duration both can be on screen at once - same corner would
-     mean one sitting on top of the other. */
-  position: absolute; left: 14px; bottom: 14px; z-index: 10;
-  font: 700 15px/1 'Noto Sans', system-ui, sans-serif;
-  color: #fff; background: rgba(0,0,0,.78);
-  border: 1px solid rgba(255,255,255,.4);
-  border-radius: 0;
-  padding: 13px 22px; cursor: pointer;
-  transition: background .15s;
-}
-.vault-ad-escape:hover { background: rgba(0,0,0,.92); }
-@media (max-width: 760px) {
-  .vault-ad-escape { left: 10px; bottom: 10px; font-size: 14px; padding: 12px 18px; }
-}
-.vault-ad-spinner {
-  width: 64px; height: 64px;
-  border: 5px solid #d0d0d0;
-  border-top-color: #3b82f6;
-  border-radius: 50%;
-  animation: vaultSpin 0.75s linear infinite;
-}
-@keyframes vaultSpin { to { transform: rotate(360deg); } }

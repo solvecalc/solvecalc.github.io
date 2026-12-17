@@ -1,7 +1,8 @@
 /* Project I.G.I. needs a cross-origin-isolated page, and GitHub Pages cannot send the isolation headers.
    This worker adds them to ONE navigation of the home page: the I.G.I. card arms it (message), the next
-   load of "/" comes back with COOP/COEP, and the flag is cleared. Every other page is untouched. */
+   load of the site root comes back with COOP/COEP, and the flag is cleared. Every other page is untouched. */
 var FLAG = 'igi-armed';
+var HOME_PATH = new URL('./', self.location.href).pathname;
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('message', function (e) {
@@ -14,7 +15,7 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.mode !== 'navigate') return;
   var u = new URL(req.url);
-  if (u.origin !== self.location.origin || u.pathname !== '/') return;
+  if (u.origin !== self.location.origin || u.pathname !== HOME_PATH) return;
   e.respondWith((async function () {
     var cache = await caches.open(FLAG);
     var flag = await cache.match('/armed');

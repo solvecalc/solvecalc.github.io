@@ -16,11 +16,21 @@ const ejs = require('ejs');
 
 const ROOT = path.join(__dirname, '..');
 const SITE = 'https://solvecalc.github.io';
+const normalizeBasePath = (value) => {
+  const raw = value.trim();
+  if (raw === '' || raw === '/') return '';
+  const segments = raw.replace(/^\/|\/$/g, '').split('/');
+  if (segments.some((segment) => !/^[A-Za-z0-9._~-]+$/.test(segment) || segment === '.' || segment === '..')) {
+    throw new Error(`Invalid BASE_PATH: ${value}`);
+  }
+  return `/${segments.join('/')}`;
+};
+const BASE_PATH = normalizeBasePath(process.env.BASE_PATH ?? '/solvecalc');
 const YEAR = new Date().getFullYear();
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 // Bumped whenever the CSS or JS changes, so returning visitors are not served
 // a stale copy from cache.
-const ASSET_V = '10';
+const ASSET_V = '12';
 
 // GitHub Pages serves /tools as a 301 to /tools/, so every URL this file emits
 // (canonical, schema, sitemap) uses the trailing-slash form that is actually
@@ -185,7 +195,7 @@ const vaultHtml = fs.readFileSync(path.join(__dirname, 'partials', 'vault.html')
 // The splash's Play button handler is inline on solvecalc.net's homepage, so it
 // travels with the vault markup here rather than living in main.js.
 const vaultPlayHtml = fs.readFileSync(path.join(__dirname, 'partials', 'vault-play.html'), 'utf8');
-const shared = { SITE, YEAR, ASSET_V, tools, guides, posts, faq,
+const shared = { SITE, BASE_PATH, YEAR, ASSET_V, tools, guides, posts, faq,
   topTools: tools.slice(0, 6), toolCount: tools.length };
 
 const problems = [];
@@ -202,10 +212,14 @@ for (const page of PAGES) {
     ogImageAlt: page.item && page.item.img ? page.item.imgAlt : 'SolveCalc calcsolver logo',
     robots: page.robots || 'index, follow', schema: page.schema || [],
   }, { filename: path.join(__dirname, 'layout.ejs') });
+  const siteHtml = BASE_PATH
+    ? html.replace(/\b(href|src|action|poster)\s*=\s*(["'])\/(?!\/)/gi,
+      (_, attr, quote) => `${attr}=${quote}${BASE_PATH}/`)
+    : html;
 
   const out = path.join(ROOT, page.file);
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, html);
+  fs.writeFileSync(out, siteHtml);
   built++;
 
   if (page.title.length > 60) problems.push(`${page.path}: title ${page.title.length} chars`);
