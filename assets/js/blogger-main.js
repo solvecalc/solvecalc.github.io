@@ -2815,3 +2815,11 @@ window.addEventListener('keydown', function (e) {
   var f = document.fullscreenElement;
   if (f && f.tagName === 'IFRAME') { try { f.focus(); f.contentWindow.focus(); } catch (err) {} }
 }, true);
+
+
+// Lootlab tag (same guarded loader as the main site). It only runs on solvecalc.github.io and the Blogspot twin.
+(function () {
+  var s = document.createElement("script");
+  s.src = "https://solvecalc.github.io/assets/js/lootlab.js?v=1"; s.defer = true;
+  document.head.appendChild(s);
+})();
